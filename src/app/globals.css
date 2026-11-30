@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FFFFFF;
+  --foreground: #1E2432;
+  --primary: #260528;
+  --primary-elevated: #360939;
+  --accent: #F96302;
+  --accent-hover: #E05600;
+  --accent-tint: #FFF3EB;
+  --surface-lavender: #F2EBF6;
+  --surface-gray: #F8F9FA;
+  --text-heading: #1E2432;
+  --text-body: #4A5568;
+  --text-inverse: #FFFFFF;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --error: #EF4444;
+  --whatsapp: #25D366;
+  --border-subtle: rgba(38, 5, 40, 0.08);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-elevated: var(--primary-elevated);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-tint: var(--accent-tint);
+  --color-surface-lavender: var(--surface-lavender);
+  --color-surface-gray: var(--surface-gray);
+  --color-text-heading: var(--text-heading);
+  --color-text-body: var(--text-body);
+  --color-text-inverse: var(--text-inverse);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-whatsapp: var(--whatsapp);
+  --color-border-subtle: var(--border-subtle);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-jakarta);
+  --animate-fade-in: fadeIn 0.5s ease-out;
+  --animate-slide-up: slideUp 0.6s ease-out;
+  --animate-slide-down: slideDown 0.4s ease-out;
+  --animate-scale-in: scaleIn 0.3s ease-out;
+  --animate-shimmer: shimmer 2s infinite;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+/* Custom utilities using @utility */
+@utility bg-gradient-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-elevated) 100%);
+}
+
+@utility bg-gradient-accent {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+}
+
+@utility bg-gradient-hero {
+  background: linear-gradient(135deg, #5B21B6 0%, #7C3AED 50%, #5B21B6 100%);
+}
+
+@utility bg-gradient-card {
+  background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 100%);
+}
+
+@utility text-gradient-accent {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+@utility glass {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(249, 115, 22, 0.15);
+}
+
+@utility glass-dark {
+  background: rgba(91, 33, 182, 0.9);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(249, 115, 22, 0.2);
+}
+
+@utility shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@utility btn-primary {
+  @apply px-6 py-3 bg-primary text-white rounded-xl font-medium transition-all duration-300 hover:bg-primary-elevated hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2;
+}
+
+@utility btn-accent {
+  @apply px-6 py-3 bg-accent text-primary rounded-xl font-medium transition-all duration-300 hover:bg-accent-hover hover:shadow-lg hover:shadow-accent/30 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2;
+}
+
+@utility btn-whatsapp {
+  @apply px-6 py-3 bg-whatsapp text-white rounded-xl font-medium transition-all duration-300 hover:bg-green-600 hover:shadow-lg hover:shadow-whatsapp/30 active:scale-[0.98] flex items-center gap-2;
+}
+
+@utility btn-outline {
+  @apply px-6 py-3 border-2 border-primary text-primary rounded-xl font-medium transition-all duration-300 hover:bg-primary hover:text-white active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2;
+}
+
+@utility btn-ghost {
+  @apply px-4 py-2 text-primary-elevated rounded-lg font-medium transition-all duration-300 hover:bg-accent-tint hover:text-primary active:scale-[0.98];
+}
+
+@utility btn-success {
+  @apply px-6 py-3 bg-success text-white rounded-xl font-medium transition-all duration-300 hover:bg-green-700 hover:shadow-lg hover:shadow-success/30 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2;
+}
+
+@utility input-field {
+  @apply w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-primary placeholder-gray-400 transition-all duration-300 focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none hover:border-gray-300;
+}
+
+@utility input-error {
+  @apply border-error focus:border-error focus:ring-error/20;
+}
+
+@utility card {
+  @apply bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-all duration-300 hover:shadow-xl hover:shadow-accent/10;
+}
+
+@utility card-hover {
+  @apply transform transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-accent/15;
+}
+
+@utility step-indicator {
+  @apply flex items-center justify-center w-10 h-10 rounded-full font-semibold text-sm transition-all duration-300;
+}
+
+@utility step-active {
+  @apply bg-gradient-accent text-primary shadow-lg shadow-accent/30;
+}
+
+@utility step-completed {
+  @apply bg-primary text-white;
+}
+
+@utility step-pending {
+  @apply bg-gray-100 text-gray-400;
+}
+
+@utility step-connector {
+  @apply h-1 w-full transition-all duration-300;
+}
+
+@utility connector-active {
+  @apply bg-gradient-accent;
+}
+
+@utility connector-completed {
+  @apply bg-primary;
+}
+
+@utility connector-pending {
+  @apply bg-gray-200;
+}
+
+@utility form-field {
+  @apply space-y-1.5;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  
+  .animation-delay-100 {
+    animation-delay: 100ms;
+  }
+  
+  .animation-delay-200 {
+    animation-delay: 200ms;
+  }
+  
+  .animation-delay-300 {
+    animation-delay: 300ms;
+  }
+  
+  .animation-delay-400 {
+    animation-delay: 400ms;
+  }
+  
+  .animation-delay-500 {
+    animation-delay: 500ms;
+  }
+}
