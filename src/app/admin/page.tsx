@@ -174,7 +174,7 @@ export default function AdminPage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`flex items-center gap-2 px-6 py-4 text-sm font-medium border-b-2 transition-all duration-200 ${
+                  className={`flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-4 text-sm font-medium border-b-2 transition-all duration-200 ${
                     activeTab === tab.id
                       ? 'border-[#F96302] text-[#F96302] bg-white/5'
                       : 'border-transparent text-[#4A5568] hover:text-[#260528] hover:bg-white/5'
@@ -437,7 +437,7 @@ onClick={() => {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto sm:max-w-2xl md:max-w-3xl lg:max-w-4xl"
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto"
             >
               <div className="sticky top-0 bg-white border-b border-gray-100 p-4 flex items-center justify-between z-10">
                 <h3 className="font-display text-lg font-semibold text-primary">Agreement Review: {selectedAgreement.client_name}</h3>
@@ -452,7 +452,7 @@ onClick={() => {
                     onChange={setAdminSignature}
                     height={150}
                   />
-                  <div className="flex gap-4 mt-4">
+                  <div className="flex flex-wrap gap-3 mt-4">
                     <button
                       onClick={() => handleAdminSign(selectedAgreement.id)}
                       disabled={!adminSignature}
@@ -503,7 +503,7 @@ onClick={() => {
                   className="input-field"
                 />
               </div>
-              <div className="flex gap-3 justify-end">
+              <div className="flex flex-wrap gap-3 justify-end">
                 <button
                   onClick={() => handleROIOverride(overrideId)}
                   className="btn-accent"

@@ -38,12 +38,12 @@ export default function Home() {
       </header>
 
       <main>
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
           <div className="text-center mb-16 flex flex-col gap-6">
-            <h1 className="text-5xl sm:text-6xl font-bold text-[#1E2432] leading-tight">
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#1E2432] leading-tight">
               Co-Ownership Made Simple
             </h1>
-            <p className="text-xl text-[#4A5568] max-w-2xl mx-auto">
+            <p className="text-lg sm:text-xl text-[#4A5568] max-w-2xl mx-auto">
               Landvest enables seamless property co-ownership with transparent ROI tracking,
               automated payment schedules, and legally binding digital agreements.
             </p>

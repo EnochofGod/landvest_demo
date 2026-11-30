@@ -101,10 +101,10 @@ export function Step4ReviewSign() {
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.15 + index * 0.04 }}
-              className="flex justify-between py-2 border-b border-gray-100 last:border-0"
+              className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 border-b border-gray-100 last:border-0"
             >
               <dt className="text-primary/60">{row.label}</dt>
-              <dd className="font-medium text-primary capitalize">{row.value}</dd>
+              <dd className="font-medium text-primary capitalize text-right break-words min-w-0">{row.value}</dd>
             </motion.div>
           ))}
         </dl>

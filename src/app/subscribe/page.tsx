@@ -123,9 +123,9 @@ export default function SubscribePage() {
             </div>
             <dl className="space-y-3 text-sm">
               {summaryRows.map((row) => (
-                <div key={row.label} className="flex justify-between gap-4 py-2 border-b border-gray-100 last:border-0">
+                <div key={row.label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 border-b border-gray-100 last:border-0">
                   <dt className="text-primary/60">{row.label}</dt>
-                  <dd className="font-medium text-primary text-right">{row.value}</dd>
+                  <dd className="font-medium text-primary text-right break-words min-w-0">{row.value}</dd>
                 </div>
               ))}
             </dl>
@@ -181,7 +181,7 @@ export default function SubscribePage() {
               ← Home
             </Link>
             
-            <div className="flex-1 max-w-3xl mx-8">
+            <div className="flex-1 max-w-3xl mx-2 sm:mx-8">
               <div className="relative h-2 bg-gray-100 rounded-full overflow-hidden">
                 <motion.div
                   className="h-full bg-gradient-accent rounded-full"
@@ -192,7 +192,7 @@ export default function SubscribePage() {
               </div>
             </div>
             
-            <span className="text-primary/60 text-sm font-medium w-20 text-right">
+            <span className="text-primary/60 text-xs sm:text-sm font-medium w-16 sm:w-20 text-right shrink-0">
               Step {currentStep} of {steps.length}
             </span>
           </div>
@@ -284,28 +284,32 @@ export default function SubscribePage() {
               </div>
               
               {/* Navigation Buttons */}
-              <div className="px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-between gap-2">
+              <div
+                className={`px-4 sm:px-6 py-4 bg-gray-50/50 border-t border-gray-100 grid gap-3 sm:flex sm:items-center sm:justify-between ${
+                  currentStep > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
                 {currentStep > 1 && (
                   <button
                     onClick={prevStep}
-                    className="btn-ghost w-full sm:w-auto"
+                    className="btn-ghost w-full sm:w-auto justify-center min-h-[44px] border border-gray-200 bg-white flex items-center gap-1.5"
                     type="button"
                   >
-                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
                     Previous
                   </button>
                 )}
-                
+
                 {currentStep < steps.length ? (
                   <button
                     onClick={nextStep}
-                    className="btn-primary w-full sm:w-auto ml-auto whitespace-nowrap inline-flex items-center gap-1.5"
+                    className="btn-primary w-full sm:w-auto sm:ml-auto justify-center min-h-[44px] whitespace-nowrap inline-flex items-center gap-1.5"
                     type="button"
                   >
                     Next
-                    <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                   </button>
