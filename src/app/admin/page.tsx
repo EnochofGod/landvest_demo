@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { supabase, Subscription } from '@/lib/supabase';
 import { AgreementTemplate } from '@/components/AgreementTemplate';
 import { SignaturePad } from '@/components/SignaturePad';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
+import { calculateDividend, formatCurrency as fmtCurrency, formatDate as fmtDate, getMaturityDate } from '@/lib/dividendCalculations';
 
 const statusConfig: Record<string, { bg: string; text: string; dot: string; label: string }> = {
   draft: { bg: 'bg-gray-100', text: 'text-gray-700', dot: 'bg-gray-400', label: 'Draft' },
@@ -137,8 +138,8 @@ export default function AdminPage() {
     }
   };
 
-  const formatDate = (dateStr: string) => new Date(dateStr).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
-  const formatCurrency = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(value);
+  const formatCurrency = fmtCurrency;
+  const formatDate = fmtDate;
 
   return (
     <div className="min-h-screen bg-background">
@@ -276,10 +277,11 @@ export default function AdminPage() {
                             {statusConfig[sub.status].label}
                           </span>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-sm text-primary/70">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-sm text-primary/70">
                           <p>📍 {sub.subscriber_address || sub.property_address || '—'}</p>
-                          <p>💰 {formatCurrency(Number(sub.investment_amount ?? sub.property_price ?? 0))} | ROI: {Number(sub.applied_roi_percent ?? sub.roi_percentage ?? 0)}%</p>
-                          <p>📋 Allocated: {sub.allocated_sqm ?? '—'} sqm</p>
+                          <p>💰 {formatCurrency(Number(sub.investment_amount ?? sub.property_price ?? 0))} | Dividend: {(calculateDividend(Number(sub.investment_amount ?? sub.property_price ?? 0), Number(sub.contract_duration ?? 12) as 6 | 12 | 18 | 24).rate * 100).toFixed(0)}%</p>
+                          <p>📈 Dividend: {formatCurrency(calculateDividend(Number(sub.investment_amount ?? sub.property_price ?? 0), Number(sub.contract_duration ?? 12) as 6 | 12 | 18 | 24).dividend)}</p>
+                          <p>🏁 Maturity: {formatCurrency(calculateDividend(Number(sub.investment_amount ?? sub.property_price ?? 0), Number(sub.contract_duration ?? 12) as 6 | 12 | 18 | 24).totalMaturity)}</p>
                           <p>📅 {formatDate(sub.created_at)}</p>
                         </div>
                       </div>
@@ -401,7 +403,10 @@ export default function AdminPage() {
                       <div>
                         <h3 className="font-display text-lg font-semibold text-primary">{sub.client_name}</h3>
                         <p className="text-primary/60 text-sm mt-1">
-                          Current ROI: <span className="font-medium text-accent-dark">{Number(sub.applied_roi_percent ?? sub.roi_percentage ?? 0)}%</span> | {sub.subscriber_address || sub.property_address}
+                          Current Dividend: <span className="font-medium text-accent-dark">{(calculateDividend(Number(sub.investment_amount ?? sub.property_price ?? 0), Number(sub.contract_duration ?? 12) as 6 | 12 | 18 | 24).rate * 100).toFixed(0)}%</span> | {sub.subscriber_address || sub.property_address}
+                        </p>
+                        <p className="text-primary/60 text-sm mt-1">
+                          Dividend: {formatCurrency(calculateDividend(Number(sub.investment_amount ?? sub.property_price ?? 0), Number(sub.contract_duration ?? 12) as 6 | 12 | 18 | 24).dividend)} | Maturity: {formatCurrency(calculateDividend(Number(sub.investment_amount ?? sub.property_price ?? 0), Number(sub.contract_duration ?? 12) as 6 | 12 | 18 | 24).totalMaturity)}
                         </p>
                       </div>
                       <button

@@ -1,27 +1,14 @@
 import { jsPDF } from 'jspdf';
 import { Subscription } from '@/lib/supabase';
+import {
+  calculateDividend,
+  formatCurrency,
+  formatDate as fmtDate,
+  getMaturityDate,
+  DIVIDEND_TABLE,
+} from '@/lib/dividendCalculations';
 
-// The Landvest logo icon (public/favicon.jpg) is loaded at runtime and
-// converted to a base64 data URL so jsPDF can embed it reliably. If loading
-// fails, companyHeader() draws a vector fallback badge and logs a warning.
-let logoCache: string | null | undefined;
-async function loadLogoDataUrl(): Promise<string | null> {
-  if (logoCache !== undefined) return logoCache;
-  try {
-    const res = await fetch('/favicon.jpg');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    logoCache = `data:image/jpeg;base64,${btoa(bin)}`;
-  } catch (err) {
-    console.warn('[pdfGenerator] failed to load logo asset, using vector fallback badge:', err);
-    logoCache = null;
-  }
-  return logoCache;
-}
-
-const PT = 0.352778; // 1pt -> mm
+const PT = 0.352778;
 const pt = (v: number) => v * PT;
 
 const safe = (v: unknown, d = 'N/A'): string => {
@@ -34,10 +21,7 @@ const num = (v: unknown, d = 0): number => {
   return Number.isFinite(n) ? n : d;
 };
 
-// NGN is used instead of the ₦ glyph because jsPDF's built-in Helvetica font
-// cannot render U+20A6. A non-breaking space keeps "NGN" and the number on the
-// same line so an amount is never split mid-value.
-const formatCurrency = (value: unknown): string => {
+const formatCurrencyPDF = (value: unknown): string => {
   const grouped = new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 }).format(num(value, 0));
   return `NGN\u00A0${grouped}`;
 };
@@ -55,9 +39,26 @@ interface Col {
   align?: 'left' | 'right' | 'center';
 }
 
-const INK: RGB = [38, 5, 40]; // #260528 — brand dark purple (--primary)
+const INK: RGB = [38, 5, 40];
 const BODY: RGB = [40, 40, 40];
 const MUTED: RGB = [110, 110, 110];
+
+let logoCache: string | null | undefined;
+async function loadLogoDataUrl(): Promise<string | null> {
+  if (logoCache !== undefined) return logoCache;
+  try {
+    const res = await fetch('/favicon.jpg');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    logoCache = `data:image/jpeg;base64,${btoa(bin)}`;
+  } catch (err) {
+    console.warn('[pdfGenerator] failed to load logo asset, using vector fallback badge:', err);
+    logoCache = null;
+  }
+  return logoCache;
+}
 
 function createPDFGenerator(logoDataUrl?: string | null) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -81,16 +82,6 @@ function createPDFGenerator(logoDataUrl?: string | null) {
       return true;
     }
     return false;
-  };
-
-  const title = (main: string, sub: string) => {
-    ensure(30);
-    setFont(18, 'bold');
-    doc.text(main, pageWidth / 2, state.y + pt(18), { align: 'center' });
-    state.y += pt(18) + 4;
-    setFont(11, 'normal', MUTED);
-    doc.text(sub, pageWidth / 2, state.y + pt(11), { align: 'center' });
-    state.y += pt(11) + 8;
   };
 
   const drawBadge = (x: number, y: number, size: number) => {
@@ -345,23 +336,23 @@ function createPDFGenerator(logoDataUrl?: string | null) {
     state.y += h + 6;
   };
 
-  return { doc, pageWidth, pageHeight, margin, contentW, state, setFont, ensure, title, companyHeader, banner, section, paragraph, field, table, signature, footer };
+  return { doc, pageWidth, pageHeight, margin, contentW, state, setFont, ensure, companyHeader, banner, section, paragraph, field, table, signature, footer };
 }
 
-function buildScheduleRows(data: Subscription, down: number, monthly: number, limit: number): string[][] {
-  const duration = num(data.contract_duration, 0);
+function buildScheduleRows(data: Subscription, principal: number, tenureMonths: number): string[][] {
   const rows: string[][] = [
-    ['1', formatDate(data.created_at), formatCurrency(down), 'Down Payment', 'Due on Signing'],
+    ['1', formatDate(data.created_at), formatCurrencyPDF(principal), 'Principal Contribution', 'Due on Signing'],
   ];
-  const shown = Math.min(duration, limit);
-  for (let i = 1; i <= shown; i++) {
-    const d = new Date(data.created_at);
-    d.setMonth(d.getMonth() + i);
-    rows.push([String(i + 1), formatDate(d.toISOString()), formatCurrency(monthly), 'Monthly Installment', 'Pending']);
+  if (tenureMonths > 1) {
+    for (let i = 1; i <= tenureMonths - 1; i++) {
+      const d = new Date(data.created_at);
+      d.setMonth(d.getMonth() + i);
+      rows.push([String(i + 1), formatDate(d.toISOString()), formatCurrencyPDF(0), 'Interim Period', '—']);
+    }
   }
-  if (duration > shown) {
-    rows.push(['...', `+ ${duration - shown} more`, formatCurrency(monthly), 'Monthly', 'Pending']);
-  }
+  const maturityDate = getMaturityDate(data.created_at, tenureMonths as 6 | 12 | 18 | 24);
+  const { dividend, totalMaturity } = calculateDividend(principal, tenureMonths as 6 | 12 | 18 | 24);
+  rows.push([String(tenureMonths), formatDate(maturityDate), formatCurrencyPDF(totalMaturity), 'Maturity Payout (Principal + Dividend)', 'Due at Maturity']);
   return rows;
 }
 
@@ -370,12 +361,12 @@ export async function generateAgreementPDF(data: Subscription): Promise<Blob> {
   const { doc } = p;
   const signatures = (data.signatures || {}) as Record<string, string | undefined>;
 
+  const principal = num(data.property_price, 0);
+  const tenureMonths = num(data.contract_duration, 12) as 6 | 12 | 18 | 24;
   const planType = safe(data.plan_type, 'monthly');
   const planLabel = planType.charAt(0).toUpperCase() + planType.slice(1);
-  const duration = num(data.contract_duration, 0);
-  const down = num(data.down_payment, 0);
-  const monthly = num(data.monthly_payment, 0);
-  const total = down + monthly * duration;
+  const { dividend, totalMaturity, rate } = calculateDividend(principal, tenureMonths);
+  const maturityDate = getMaturityDate(data.created_at, tenureMonths);
 
   p.companyHeader();
   p.banner(
@@ -409,15 +400,16 @@ export async function generateAgreementPDF(data: Subscription): Promise<Blob> {
 
   p.section('PROPERTY INFORMATION');
   p.field('Address', safe(data.property_address));
-  p.field('Purchase Price', formatCurrency(data.property_price));
+  p.field('Purchase Price', formatCurrencyPDF(data.property_price));
 
   p.section('FINANCIAL TERMS');
-  p.field('ROI Percentage', `${num(data.roi_percentage, 0)}%`);
+  p.field('Dividend Rate', `${(rate * 100).toFixed(0)}%`);
+  p.field('Selected Tenure', `${tenureMonths} Months`);
+  p.field('Principal Contribution', formatCurrencyPDF(principal));
+  p.field('Expected Dividend Return', formatCurrencyPDF(dividend));
+  p.field('Total Maturity Payout', formatCurrencyPDF(totalMaturity));
+  p.field('Maturity Date', formatDate(maturityDate));
   p.field('Payment Plan', planLabel);
-  p.field('Down Payment (20%)', formatCurrency(down));
-  p.field('Monthly Payment', formatCurrency(monthly));
-  p.field('Contract Duration', `${duration} months`);
-  p.field('Total Contract Value', formatCurrency(total));
 
   p.section('LOCK-IN PERIOD & EARLY EXIT TERMS');
   p.field('Lock-in Period', `${num(data.lock_in_period_months, 12)} months from execution date`);
@@ -428,22 +420,22 @@ export async function generateAgreementPDF(data: Subscription): Promise<Blob> {
     { size: 9, style: 'italic' }
   );
 
-  p.section('PAYMENT SCHEDULE');
+  p.section('MATURITY SCHEDULE');
   p.table(
     ['#', 'Due Date', 'Amount', 'Type', 'Status'],
-    buildScheduleRows(data, down, monthly, 24),
+    buildScheduleRows(data, principal, tenureMonths),
     [{ w: 12 }, { w: 46 }, { w: 40, align: 'right' }, { w: 42 }, { w: 30 }]
   );
   p.paragraph(
-    `Payment Frequency: ${planLabel} | Total Installments: ${duration} | Late Payment Fee: 2% per month on overdue amount | Grace Period: 10 calendar days`,
+    `Maturity Tenure: ${tenureMonths} Months | Dividend Rate: ${(rate * 100).toFixed(0)}% | Grace Period: 10 calendar days`,
     { size: 9 }
   );
 
   p.section('TERMS AND CONDITIONS');
   const terms: string[] = [
     '1. FORMATION OF AGREEMENT: This Co-Ownership Agreement ("Agreement") is entered into between the Client and Landvest Intercontinental for the co-ownership of the property described in Section 2. The Client acquires a beneficial equity interest in the property proportional to their capital contribution.',
-    `2. PAYMENT OBLIGATIONS: The Client agrees to make the down payment of ${formatCurrency(down)} upon execution and subsequent ${planType} payments of ${formatCurrency(monthly)} for ${duration} months as outlined in Section 4. Time is of the essence for all payments.`,
-    `3. ROI CALCULATION: The ROI percentage of ${num(data.roi_percentage, 0)}% is applied to the Client's equity share and is calculated annually on the property's appraised value. ROI distributions are made annually within 30 days of the anniversary date, subject to property performance.`,
+    `2. PAYMENT OBLIGATIONS: The Client agrees to make the principal contribution of ${formatCurrencyPDF(principal)} upon execution. The total maturity payout of ${formatCurrencyPDF(totalMaturity)} (principal + dividend) is due at the end of the ${tenureMonths}-month tenure. Time is of the essence for all payments.`,
+    `3. DIVIDEND CALCULATION: The dividend rate of ${(rate * 100).toFixed(0)}% is applied to the Client's principal contribution. The dividend of ${formatCurrencyPDF(dividend)} is calculated on the principal and is paid together with the principal at maturity. The maturity date is ${formatDate(maturityDate)}.`,
     `4. REALTOR ROLE: The Realtor acts as the intermediary and facilitates the transaction between all parties. The Realtor's license (${safe(data.realtor_license)}) is verified and current as of the Agreement date.`,
   ];
 
@@ -457,7 +449,7 @@ export async function generateAgreementPDF(data: Subscription): Promise<Blob> {
       '10. AMENDMENTS: No amendment to this Agreement shall be effective unless in writing and signed by all parties, including the Guardian where the Client is a minor.',
       `11. LOCK-IN PERIOD: The Client's equity interest is subject to a lock-in period of ${num(data.lock_in_period_months, 12)} months from the execution date (${formatDate(data.created_at)}). During this period, the Client may not transfer, assign, or encumber their interest without Landvest's prior written consent.`,
       `12. EARLY EXIT: After the lock-in period, the Client may exit by providing 60 days' written notice. An early exit penalty of ${num(data.early_exit_penalty_percentage, 5)}% of the Client's equity value at the time of exit applies. Landvest has the right of first refusal to purchase the Client's interest at fair market value minus the penalty.`,
-      '13. DEFAULT & REMEDIES: Failure to make any payment within the 10-day grace period constitutes an event of default. Landvest may: (a) charge a 2% monthly late fee; (b) suspend ROI distributions; (c) after 60 days of default, initiate forced sale of the Client\'s interest with proceeds applied to arrears.',
+      '13. DEFAULT & REMEDIES: Failure to make any payment within the 10-day grace period constitutes an event of default. Landvest may: (a) charge a 2% monthly late fee; (b) suspend dividend distributions; (c) after 60 days of default, initiate forced sale of the Client\'s interest with proceeds applied to arrears.',
       '14. FORCE MAJEURE: Neither party is liable for delays caused by events beyond reasonable control (natural disasters, government actions, pandemics). Affected obligations are suspended during the force majeure event.',
       '15. CONFIDENTIALITY: All parties agree to keep the terms of this Agreement, financial details, and property information confidential, except as required by law or regulatory authority.'
     );
@@ -469,7 +461,7 @@ export async function generateAgreementPDF(data: Subscription): Promise<Blob> {
       '8. AMENDMENTS: No amendment to this Agreement shall be effective unless in writing and signed by all parties.',
       `9. LOCK-IN PERIOD: The Client's equity interest is subject to a lock-in period of ${num(data.lock_in_period_months, 12)} months from the execution date (${formatDate(data.created_at)}). During this period, the Client may not transfer, assign, or encumber their interest without Landvest's prior written consent.`,
       `10. EARLY EXIT: After the lock-in period, the Client may exit by providing 60 days' written notice. An early exit penalty of ${num(data.early_exit_penalty_percentage, 5)}% of the Client's equity value at the time of exit applies. Landvest has the right of first refusal to purchase the Client's interest at fair market value minus the penalty.`,
-      '11. DEFAULT & REMEDIES: Failure to make any payment within the 10-day grace period constitutes an event of default. Landvest may: (a) charge a 2% monthly late fee; (b) suspend ROI distributions; (c) after 60 days of default, initiate forced sale of the Client\'s interest with proceeds applied to arrears.',
+      '11. DEFAULT & REMEDIES: Failure to make any payment within the 10-day grace period constitutes an event of default. Landvest may: (a) charge a 2% monthly late fee; (b) suspend dividend distributions; (c) after 60 days of default, initiate forced sale of the Client\'s interest with proceeds applied to arrears.',
       '12. FORCE MAJEURE: Neither party is liable for delays caused by events beyond reasonable control (natural disasters, government actions, pandemics). Affected obligations are suspended during the force majeure event.',
       '13. CONFIDENTIALITY: All parties agree to keep the terms of this Agreement, financial details, and property information confidential, except as required by law or regulatory authority.'
     );
@@ -480,7 +472,6 @@ export async function generateAgreementPDF(data: Subscription): Promise<Blob> {
   p.section('SIGNATURES');
   p.signature('Client (Co-Owner)', safe(data.client_name), signatures.client ? 'Signed' : 'Pending');
   if (data.is_minor) p.signature('Guardian', safe(data.guardian_name), signatures.guardian ? 'Signed' : 'Pending');
-  p.signature('Realtor (Intermediary)', safe(data.realtor_name), signatures.realtor ? 'Signed' : 'Pending');
   p.signature('Landvest Administrator', 'Landvest Administrator', signatures.admin ? 'Signed' : 'Pending');
   if (data.signed_at) p.field('Fully Executed On', formatDate(data.signed_at));
 
@@ -492,12 +483,12 @@ export async function generateScheduleA(data: Subscription): Promise<Blob> {
   const p = createPDFGenerator(await loadLogoDataUrl());
   const { doc } = p;
 
+  const principal = num(data.property_price, 0);
+  const tenureMonths = num(data.contract_duration, 12) as 6 | 12 | 18 | 24;
   const planType = safe(data.plan_type, 'monthly');
   const planLabel = planType.charAt(0).toUpperCase() + planType.slice(1);
-  const duration = num(data.contract_duration, 0);
-  const down = num(data.down_payment, 0);
-  const monthly = num(data.monthly_payment, 0);
-  const total = down + monthly * duration;
+  const { dividend, totalMaturity, rate } = calculateDividend(principal, tenureMonths);
+  const maturityDate = getMaturityDate(data.created_at, tenureMonths);
 
   p.companyHeader();
   p.banner(
@@ -530,27 +521,28 @@ export async function generateScheduleA(data: Subscription): Promise<Blob> {
 
   p.section('PROPERTY DETAILS');
   p.field('Property Address', safe(data.property_address));
-  p.field('Purchase Price', formatCurrency(data.property_price));
+  p.field('Purchase Price', formatCurrencyPDF(data.property_price));
 
   p.section('FINANCIAL TERMS');
-  p.field('ROI Percentage', `${num(data.roi_percentage, 0)}%`);
+  p.field('Dividend Rate', `${(rate * 100).toFixed(0)}%`);
+  p.field('Selected Tenure', `${tenureMonths} Months`);
+  p.field('Principal Contribution', formatCurrencyPDF(principal));
+  p.field('Expected Dividend Return', formatCurrencyPDF(dividend));
+  p.field('Total Maturity Payout', formatCurrencyPDF(totalMaturity));
+  p.field('Maturity Date', formatDate(maturityDate));
   p.field('Payment Plan', planLabel);
-  p.field('Down Payment (20%)', formatCurrency(down));
-  p.field('Monthly Payment', formatCurrency(monthly));
-  p.field('Contract Duration', `${duration} months`);
-  p.field('Total Contract Value', formatCurrency(total));
   p.field('Lock-in Period', `${num(data.lock_in_period_months, 12)} months`);
   p.field('Early Exit Penalty', `${num(data.early_exit_penalty_percentage, 5)}%`);
   p.field('Auto-Renewal', data.auto_renewal ? 'Enabled' : 'Disabled');
 
-  p.section('DETAILED PAYMENT SCHEDULE');
+  p.section('MATURITY SCHEDULE');
   p.table(
     ['#', 'Due Date', 'Amount', 'Type', 'Status'],
-    buildScheduleRows(data, down, monthly, 36),
+    buildScheduleRows(data, principal, tenureMonths),
     [{ w: 12 }, { w: 46 }, { w: 40, align: 'right' }, { w: 42 }, { w: 30 }]
   );
   p.paragraph(
-    `Payment Frequency: ${planLabel} | Total Installments: ${duration} | Late Payment Fee: 2% per month on overdue amount | Grace Period: 10 calendar days`,
+    `Maturity Tenure: ${tenureMonths} Months | Dividend Rate: ${(rate * 100).toFixed(0)}% | Grace Period: 10 calendar days`,
     { size: 9 }
   );
 

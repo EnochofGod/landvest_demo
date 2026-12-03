@@ -4,6 +4,7 @@ import { useSubscriptionStore } from '@/store/useSubscriptionStore';
 import { SignaturePad } from '@/components/SignaturePad';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { calculateDividend, formatCurrency, formatDate, getMaturityDate } from '@/lib/dividendCalculations';
 
 export function Step4ReviewSign() {
   const { formData, nextStep, setSubmitting, setAgreementId } = useSubscriptionStore();
@@ -12,8 +13,10 @@ export function Step4ReviewSign() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const formatCurrency = (value: number | undefined) =>
-    value ? new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(value) : '₦0';
+  const principal = (formData.property_price ?? 0) as number;
+  const tenure = (formData.contract_duration ?? 12) as 6 | 12 | 18 | 24;
+  const { dividend, totalMaturity, rate } = calculateDividend(principal, tenure);
+  const maturityDate = getMaturityDate(new Date().toISOString(), tenure);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +47,6 @@ export function Step4ReviewSign() {
         status: 'pending_verification',
       };
 
-      // eslint-disable-next-line no-console
       console.log('[subscribe] submitting payload:', JSON.stringify(payload));
 
       const response = await fetch('/api/subscribe', {
@@ -72,12 +74,13 @@ export function Step4ReviewSign() {
     ...(formData.is_minor ? [{ label: 'Guardian', value: `${formData.guardian_name || ''} (${formData.guardian_email || ''})` }] : []),
     { label: 'Realtor', value: `${formData.realtor_name || ''} (${formData.realtor_email || ''})` },
     { label: 'Property', value: formData.property_address || '' },
-    { label: 'Price', value: formatCurrency(formData.property_price) },
-    { label: 'ROI', value: `${formData.roi_percentage ?? 0}%` },
-    { label: 'Plan', value: formData.plan_type || 'N/A' },
-    { label: 'Down Payment', value: formatCurrency(formData.down_payment) },
-    { label: 'Monthly Payment', value: formatCurrency(formData.monthly_payment) },
-    { label: 'Duration', value: `${formData.contract_duration ?? 0} months` },
+    { label: 'Principal Contribution', value: formatCurrency(principal) },
+    { label: 'Dividend Rate', value: `${(rate * 100).toFixed(0)}%` },
+    { label: 'Selected Tenure', value: `${formData.contract_duration || 0} Months` },
+    { label: 'Expected Dividend Return', value: formatCurrency(dividend) },
+    { label: 'Total Maturity Payout', value: formatCurrency(totalMaturity) },
+    { label: 'Maturity Date', value: formatDate(maturityDate) },
+    { label: 'Payment Plan', value: formData.plan_type || 'N/A' },
   ];
 
   return (

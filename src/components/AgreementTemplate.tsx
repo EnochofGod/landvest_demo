@@ -474,14 +474,13 @@ export function AgreementTemplate({ data: rawData, showSignatures = true, classN
         {showSignatures && (
           <section>
             <h3 className="font-display text-lg sm:text-xl font-bold text-primary mb-8 flex items-center gap-3">
-              <span className="w-8 h-8 bg-accent-light rounded-lg flex items-center justify-center text-accent-dark font-bold">6</span>
+              <span className="w-8 h-8 bg-accent-light rounded-lg flex items-center justify-center text-accent-dark font-bold">5</span>
               SIGNATURES
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
               <SignatureBlock label="Client (Co-Owner)" name={data.subscriber_name || data.client_name || ''} signature={data.signatures?.client} color="primary" />
               {data.is_minor && <SignatureBlock label="Guardian" name={data.guardian_name || ''} signature={data.signatures?.guardian} color="yellow-500" />}
-              <SignatureBlock label="Realtor (Intermediary)" name={data.realtor_name || ''} signature={data.signatures?.realtor} color="accent" />
               <SignatureBlock label="Landvest Administrator" name="Landvest Administrator" signature={data.signatures?.admin} color="primary" />
             </div>
 
